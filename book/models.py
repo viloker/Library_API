@@ -6,7 +6,7 @@ class BookCoverChoices(models.TextChoices):
 
 class Book(models.Model):
     title = models.CharField(max_length=128)
-    Author = models.CharField(max_length=128)
+    author = models.CharField(max_length=128)
     cover = models.CharField(max_length=8, choices=BookCoverChoices.choices)
     inventory = models.PositiveIntegerField()
     daily = models.DecimalField(max_digits=5, decimal_places=2)
