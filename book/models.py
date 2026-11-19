@@ -13,4 +13,4 @@ class Book(models.Model):
 
 
     def __str__(self):
-        return f"{self.title} - {self.Author}"
+        return f"{self.title} - {self.author}"
