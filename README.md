@@ -9,7 +9,7 @@ that is fully usable through the browsable API and Swagger UI.
 | Part | Status |
 |------|--------|
 | Users service (custom user with email login, registration, JWT, profile) | Done |
-| Books service | Planned |
+| Books service (CRUD with admin-only permissions) | Done |
 | Borrowings service | Planned |
 | Payments | Planned |
 
@@ -218,6 +218,110 @@ Headers: `Authorize: Bearer <access_token>`
 }
 ```
 
+### Books
+
+Permissions:
+
+| Who | What they can do |
+|-----|------------------|
+| Anyone (even unauthenticated) | List books |
+| Authenticated user | List books, view a single book |
+| Admin (`is_staff`) | Create, update and delete books |
+
+Protected requests must contain the header `Authorize: Bearer <access_token>`
+(see [Authentication](#authentication)).
+Without a token the response is `401 Unauthorized`;
+a token of a non-admin user on an admin-only endpoint returns `403 Forbidden`.
+
+| Method | URL | Who | Description |
+|--------|-----|-----|-------------|
+| GET | `/books/` | Anyone | Get a list of books |
+| POST | `/books/` | Admin | Add a new book |
+| GET | `/books/<id>/` | Authenticated | Get detailed info about a book |
+| PUT | `/books/<id>/` | Admin | Update a book (all fields) |
+| PATCH | `/books/<id>/` | Admin | Partially update a book (also used to manage inventory) |
+| DELETE | `/books/<id>/` | Admin | Delete a book |
+
+Book fields:
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `id` | integer | Read only |
+| `title` | string | Title, up to 128 characters |
+| `author` | string | Author, up to 128 characters |
+| `cover` | string | Cover type: `hard` or `soft` |
+| `inventory` | integer | Number of copies available in the library now, must not be negative |
+| `daily` | decimal | Daily fee in USD, up to 2 decimal places (max `999.99`) |
+
+#### `GET /books/` — list of books
+
+The list contains short info only: `id`, `title`, `author`, `cover`.
+
+Response `200 OK`:
+
+```json
+[
+  {
+    "id": 1,
+    "title": "The Hobbit",
+    "author": "J. R. R. Tolkien",
+    "cover": "hard"
+  }
+]
+```
+
+#### `GET /books/<id>/` — book details
+
+Headers: `Authorize: Bearer <access_token>`
+
+Response `200 OK`:
+
+```json
+{
+  "id": 1,
+  "title": "The Hobbit",
+  "author": "J. R. R. Tolkien",
+  "cover": "hard",
+  "inventory": 15,
+  "daily": "1.50"
+}
+```
+
+#### `POST /books/` — add a book (admin only)
+
+Headers: `Authorize: Bearer <access_token>`
+
+```json
+{
+  "title": "The Hobbit",
+  "author": "J. R. R. Tolkien",
+  "cover": "hard",
+  "inventory": 15,
+  "daily": "1.50"
+}
+```
+
+Response `201 Created` contains the created book (detail format).
+Invalid data (for example a negative `inventory` or an unknown `cover`) returns `400 Bad Request`.
+
+#### `PUT /books/<id>/` and `PATCH /books/<id>/` — update a book (admin only)
+
+Headers: `Authorize: Bearer <access_token>`
+
+`PUT` requires all fields, `PATCH` changes only the fields you send, for example inventory:
+
+```json
+{
+  "inventory": 10
+}
+```
+
+#### `DELETE /books/<id>/` — delete a book (admin only)
+
+Headers: `Authorize: Bearer <access_token>`
+
+Response `204 No Content`.
+
 ## Tests and coverage
 
 Run the tests:
@@ -247,6 +351,7 @@ The flake8 settings are stored in `.flake8`.
 ```
 core/            project settings and root URLs
 user/            users app: custom user model, serializers, views, tests
+book/            books app: book model, serializers, viewset, tests
 manage.py
 requirements.txt
 .env.sample      example of environment variables
