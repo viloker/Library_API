@@ -1,16 +1,16 @@
 from rest_framework import serializers
 
 from borrowing.models import Borrowing
-from book.serializers import BookListSerializer
+from book.serializers import BookDetailSerializer
 
 class BorrowingListSerailizer(serializers.ModelSerializer):
     class Meta:
         model = Borrowing
-        fields = ["id", "borow_date", "expected_return_date", "actual_return_date", "user"]
+        fields = ["id", "borrow_date", "expected_return_date", "actual_return_date", "user"]
 
 
 class BorrowingDetailSerialzier(BorrowingListSerailizer):
-    book = BookListSerializer(read_only=True)
+    book = BookDetailSerializer(read_only=True)
 
     class Meta:
-        fields = BookListSerializer.Meta.fields
+        fields = BorrowingListSerailizer.Meta.fields

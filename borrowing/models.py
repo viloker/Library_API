@@ -9,7 +9,7 @@ from book.models import Book
 
 class Borrowing(models.Model):
 
-    borow_date = models.DateField(auto_now_add=True)
+    borrow_date = models.DateField(auto_now_add=True)
     expected_return_date = models.DateField()
     actual_return_date = models.DateField(blank=True, null=True)
     book = models.ForeignKey(Book, related_name="borrowings", on_delete=models.CASCADE)
