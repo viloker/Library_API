@@ -20,3 +20,16 @@ class Borrowing(models.Model):
 
     def __str__(self):
         return f"book: {self.book.title}; borrow_date: {self.borrow_date}"
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(expected_return_date__gte=models.F("borrow_date")),
+                name="expected_return_date_after_borrow_date",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(actual_return_date__isnull=True)
+                | models.Q(actual_return_date__gte=models.F("borrow_date")),
+                name="actual_return_date_not_before_borrow_date",
+            ),
+        ]
