@@ -1,7 +1,5 @@
 from django.db import models
 
-# Create your models here.
-from django.db import models
 from django.contrib.auth import get_user_model
 
 from book.models import Book
@@ -18,4 +16,4 @@ class Borrowing(models.Model):
     )
 
     def __str__(self):
-        return "book: " + self.book.name + "; borow_date: " + self.borow_date
+        return f"book: {self.book.title}; borrow_date: {self.borrow_date}"
