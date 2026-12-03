@@ -1,13 +1,16 @@
 from rest_framework.generics import ListAPIView, RetrieveAPIView
 
 from borrowing.models import Borrowing
-from borrowing.serializers import BorrowingListSerializer, BorrowingDetailSerialzier
+from borrowing.serializers import BorrowingListSerializer, BorrowingRetrieveSerializer
 
 
-class BorrowingAPIView(ListAPIView, RetrieveAPIView):
+class BorrowingListAPIView(ListAPIView):
+
     queryset = Borrowing.objects.all()
+    serializer_class = BorrowingListSerializer
 
-    def get_serializer(self, *args, **kwargs):
-        if self.action == "list":
-            return BorrowingListSerializer
-        return BorrowingDetailSerialzier
+
+class BorrowingRetrieveAPIView(RetrieveAPIView):
+
+    queryset = Borrowing.objects.select_related("book")
+    serializer_class = BorrowingRetrieveSerializer

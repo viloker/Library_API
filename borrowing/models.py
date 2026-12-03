@@ -12,7 +12,10 @@ class Borrowing(models.Model):
     actual_return_date = models.DateField(blank=True, null=True)
     book = models.ForeignKey(Book, related_name="borrowings", on_delete=models.CASCADE)
     user = models.ForeignKey(
-        get_user_model(), related_name="borrowings", on_delete=models.SET_NULL, null=True
+        get_user_model(),
+        related_name="borrowings",
+        on_delete=models.SET_NULL,
+        null=True,
     )
 
     def __str__(self):
