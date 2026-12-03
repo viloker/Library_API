@@ -1,7 +1,7 @@
 from rest_framework.generics import ListAPIView, RetrieveAPIView
 
 from borrowing.models import Borrowing
-from borrowing.serializers import BorrowingListSerailizer, BorrowingDetailSerialzier
+from borrowing.serializers import BorrowingListSerializer, BorrowingDetailSerialzier
 
 
 class BorrowingAPIView(ListAPIView, RetrieveAPIView):
@@ -9,5 +9,5 @@ class BorrowingAPIView(ListAPIView, RetrieveAPIView):
 
     def get_serializer(self, *args, **kwargs):
         if self.action == "list":
-            return BorrowingListSerailizer
+            return BorrowingListSerializer
         return BorrowingDetailSerialzier
