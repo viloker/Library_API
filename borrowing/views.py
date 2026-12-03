@@ -5,7 +5,7 @@ from borrowing.serializers import BorrowingListSerailizer, BorrowingDetailSerial
 
 
 class BorrowingAPIView(ListAPIView, RetrieveAPIView):
-    queryset = Borrowing
+    queryset = Borrowing.objects.all()
 
     def get_serializer(self, *args, **kwargs):
         if self.action == "list":
