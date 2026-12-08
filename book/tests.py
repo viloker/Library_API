@@ -57,7 +57,7 @@ class BookAPITests(APITestCase):
 
         self.assertEqual(status.HTTP_403_FORBIDDEN, response.status_code)
 
-    def test_book_derail_seccess(self) -> None:
+    def test_book_detail_seccess(self) -> None:
 
         self.client.force_authenticate(user=self.user)
 

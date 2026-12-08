@@ -30,7 +30,7 @@ class BookViewSet(ModelViewSet):
         return super().retrieve(request, *args, **kwargs)
 
     def create(self, request, *args, **kwargs):
-        """""Create new book (only admin)"""
+        """ ""Create new book (only admin)"""
         return super().create(request, *args, **kwargs)
 
     def update(self, request, *args, **kwargs):
