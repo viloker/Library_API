@@ -10,7 +10,8 @@ that is fully usable through the browsable API and Swagger UI.
 |------|--------|
 | Users service (custom user with email login, registration, JWT, profile) | Done |
 | Books service (CRUD with admin-only permissions) | Done |
-| Borrowings service | Planned |
+| Borrowings service: model, list and detail endpoints | Done |
+| Borrowings service: create, filtering, return | Planned |
 | Payments | Planned |
 
 This README is extended with every finished task.
@@ -322,6 +323,78 @@ Headers: `Authorize: Bearer <access_token>`
 
 Response `204 No Content`.
 
+### Borrowings
+
+A borrowing describes that a user took one book from the library.
+
+| Method | URL | Description |
+|--------|-----|-------------|
+| GET | `/borrowings/` | Get a list of borrowings |
+| GET | `/borrowings/<id>/` | Get detailed info about a borrowing, including the full book info |
+
+> Creating a borrowing, filtering the list, access restrictions and returning a book
+> are not implemented yet and will be added with the next tasks.
+> Right now these endpoints do not require authentication.
+
+Borrowing fields:
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `id` | integer | Read only |
+| `borrow_date` | date | The date the book was borrowed, set automatically |
+| `expected_return_date` | date | The date the user must return the book |
+| `actual_return_date` | date or `null` | The date the book was really returned, `null` while the book is not returned |
+| `book` | integer / object | Book id in the list, full book object in the detail view |
+| `user` | integer | Id of the user who borrowed the book |
+
+Date constraints (checked by the database):
+
+- `expected_return_date` must not be earlier than `borrow_date`;
+- `actual_return_date` is either empty or not earlier than `borrow_date`.
+
+When a book is deleted, its borrowings are deleted too.
+When a user is deleted, the `user` field of their borrowings becomes `null`.
+
+#### `GET /borrowings/` — list of borrowings
+
+Response `200 OK`:
+
+```json
+[
+  {
+    "id": 1,
+    "borrow_date": "2026-12-08",
+    "expected_return_date": "2026-12-15",
+    "actual_return_date": null,
+    "user": 1
+  }
+]
+```
+
+#### `GET /borrowings/<id>/` — borrowing details
+
+Response `200 OK`, the `book` field contains the full book info:
+
+```json
+{
+  "id": 1,
+  "borrow_date": "2026-12-08",
+  "expected_return_date": "2026-12-15",
+  "actual_return_date": null,
+  "user": 1,
+  "book": {
+    "id": 1,
+    "title": "The Hobbit",
+    "author": "J. R. R. Tolkien",
+    "cover": "hard",
+    "inventory": 15,
+    "daily": "1.50"
+  }
+}
+```
+
+A borrowing that does not exist returns `404 Not Found`.
+
 ## Tests and coverage
 
 Run the tests:
@@ -352,6 +425,7 @@ The flake8 settings are stored in `.flake8`.
 core/            project settings and root URLs
 user/            users app: custom user model, serializers, views, tests
 book/            books app: book model, serializers, viewset, tests
+borrowing/       borrowings app: borrowing model, serializers, views, tests
 manage.py
 requirements.txt
 .env.sample      example of environment variables
