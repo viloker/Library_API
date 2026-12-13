@@ -11,7 +11,8 @@ that is fully usable through the browsable API and Swagger UI.
 | Users service (custom user with email login, registration, JWT, profile) | Done |
 | Books service (CRUD with admin-only permissions) | Done |
 | Borrowings service: model, list and detail endpoints | Done |
-| Borrowings service: create, filtering, return | Planned |
+| Borrowings service: create a borrowing | Done |
+| Borrowings service: filtering, access restrictions, return | Planned |
 | Payments | Planned |
 
 This README is extended with every finished task.
@@ -329,12 +330,13 @@ A borrowing describes that a user took one book from the library.
 
 | Method | URL | Description |
 |--------|-----|-------------|
-| GET | `/borrowings/` | Get a list of borrowings |
+| GET | `/borrowings/` | Get a list of borrowings (authenticated) |
+| POST | `/borrowings/` | Borrow a book (authenticated) |
 | GET | `/borrowings/<id>/` | Get detailed info about a borrowing, including the full book info |
 
-> Creating a borrowing, filtering the list, access restrictions and returning a book
+> Filtering the list, showing only own borrowings and returning a book
 > are not implemented yet and will be added with the next tasks.
-> Right now these endpoints do not require authentication.
+> Right now the list shows borrowings of all users and the detail endpoint does not require authentication.
 
 Borrowing fields:
 
@@ -344,7 +346,7 @@ Borrowing fields:
 | `borrow_date` | date | The date the book was borrowed, set automatically |
 | `expected_return_date` | date | The date the user must return the book |
 | `actual_return_date` | date or `null` | The date the book was really returned, `null` while the book is not returned |
-| `book` | integer / object | Book id in the list, full book object in the detail view |
+| `book` | string / object | Book title in the list and when creating, full book object in the detail view |
 | `user` | integer | Id of the user who borrowed the book |
 
 Date constraints (checked by the database):
@@ -366,10 +368,58 @@ Response `200 OK`:
     "borrow_date": "2026-12-08",
     "expected_return_date": "2026-12-15",
     "actual_return_date": null,
-    "user": 1
+    "user": 1,
+    "book": "The Hobbit"
   }
 ]
 ```
+
+#### `POST /borrowings/` — borrow a book
+
+Headers: `Authorize: Bearer <access_token>`
+
+Request body:
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `book` | string | yes | Title of a book that is in stock (`inventory` > 0). Book titles are unique |
+| `expected_return_date` | date | yes | Date the book must be returned, `YYYY-MM-DD`, not in the past |
+
+```json
+{
+  "book": "The Hobbit",
+  "expected_return_date": "2026-12-20"
+}
+```
+
+What happens:
+
+- `user` is taken from the token, it cannot be passed in the request;
+- `borrow_date` is set to today automatically, `actual_return_date` stays `null`;
+- the `inventory` of the book is decreased by 1;
+- the borrowing is created and the `inventory` is decreased in a single database transaction
+  with the book row locked, so two users cannot take the last copy at the same time.
+
+Response `201 Created`:
+
+```json
+{
+  "id": 2,
+  "borrow_date": "2026-12-13",
+  "expected_return_date": "2026-12-20",
+  "actual_return_date": null,
+  "user": 1,
+  "book": "The Hobbit"
+}
+```
+
+Errors:
+
+| Code | When |
+|------|------|
+| 400 | The book does not exist or its `inventory` is 0 |
+| 400 | `expected_return_date` is in the past or has a wrong format |
+| 401 | The request is not authenticated |
 
 #### `GET /borrowings/<id>/` — borrowing details
 
