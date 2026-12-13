@@ -7,7 +7,7 @@ class BookCoverChoices(models.TextChoices):
 
 
 class Book(models.Model):
-    title = models.CharField(max_length=128)
+    title = models.CharField(max_length=128, unique=True)
     author = models.CharField(max_length=128)
     cover = models.CharField(max_length=8, choices=BookCoverChoices.choices)
     inventory = models.PositiveIntegerField()

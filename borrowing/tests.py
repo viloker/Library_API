@@ -101,6 +101,7 @@ class BorrowingAPITest(APITestCase):
         self.user = get_user_model().objects.create_user(
             email="test22@gmail.com", password="password"
         )
+        self.client.force_authenticate(user=self.user)
 
         self.book = Book.objects.create(
             title="test_1",
@@ -148,3 +149,66 @@ class BorrowingAPITest(APITestCase):
         response = self.client.get(url)
 
         self.assertEqual(status.HTTP_404_NOT_FOUND, response.status_code)
+
+    def test_borrowing_create_seccess(self):
+        data = {
+            "expected_return_date": str(self.tomorrow),
+            "book": self.book.title,
+        }
+
+        expected_book_inventory = self.book.inventory - 1
+        url = reverse("borrowing:borrowing-list")
+
+        response = self.client.post(url, data=data)
+
+        self.book.refresh_from_db()
+
+        self.assertEqual(status.HTTP_201_CREATED, response.status_code)
+        self.assertEqual(2, Borrowing.objects.count())
+        self.assertEqual(self.user, Borrowing.objects.last().user)
+        self.assertEqual(self.book, Borrowing.objects.last().book)
+
+        self.assertEqual(expected_book_inventory, self.book.inventory)
+
+    def test_borrowing_create_expected_return_date_yesterday_fail_400(self):
+        yesterday = self.today - timedelta(days=1)
+
+        data = {
+            "expected_return_date": str(yesterday),
+            "book": self.book.title,
+        }
+
+        url = reverse("borrowing:borrowing-list")
+
+        response = self.client.post(url, data=data)
+
+        self.assertEqual(status.HTTP_400_BAD_REQUEST, response.status_code)
+        self.assertEqual(1, Borrowing.objects.count())
+
+    def test_borrowing_create_not_valid_book_fail_400(self):
+        data = {
+            "expected_return_date": str(self.tomorrow),
+            "book": "not_valid_book",
+        }
+
+        url = reverse("borrowing:borrowing-list")
+
+        response = self.client.post(url, data=data)
+
+        self.assertEqual(status.HTTP_400_BAD_REQUEST, response.status_code)
+        self.assertEqual(1, Borrowing.objects.count())
+
+    def test_borrowing_create_without_user(self):
+        self.client.force_authenticate(user=None)
+
+        data = {
+            "expected_return_date": str(self.tomorrow),
+            "book": self.book.title,
+        }
+
+        url = reverse("borrowing:borrowing-list")
+
+        response = self.client.post(url, data=data)
+
+        self.assertEqual(status.HTTP_401_UNAUTHORIZED, response.status_code)
+        self.assertEqual(1, Borrowing.objects.count())
