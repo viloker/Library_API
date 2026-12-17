@@ -30,3 +30,4 @@ class BorrowingRetrieveAPIView(RetrieveAPIView):
 
     queryset = Borrowing.objects.select_related("book")
     serializer_class = BorrowingRetrieveSerializer
+    permission_classes = [IsAuthenticated]
