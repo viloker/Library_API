@@ -24,10 +24,17 @@ class BorrowingListCreateAPIView(ListCreateAPIView):
         queryset = Borrowing.objects.select_related("book").order_by("borrow_date")
 
         is_active = self.request.query_params.get("is_active")
+
         if is_active is not None and is_active.lower() == "true":
             queryset = queryset.filter(actual_return_date__isnull=True)
 
         if self.request.user.is_staff:
+
+            user_id = self.request.query_params.get("user_id")
+
+            if user_id is not None:
+                queryset = queryset.filter(user_id=user_id)
+                
             return queryset
         
         return queryset.filter(user=self.request.user)
