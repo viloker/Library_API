@@ -21,9 +21,16 @@ class BorrowingListCreateAPIView(ListCreateAPIView):
         serializer.save(user=self.request.user)
 
     def get_queryset(self):
+        queryset = Borrowing.objects.select_related("book").order_by("borrow_date")
+
+        is_active = self.request.query_params.get("is_active")
+        if is_active is not None and is_active.lower() == "true":
+            queryset = queryset.filter(actual_return_date__isnull=True)
+
         if self.request.user.is_staff:
-            return Borrowing.objects.select_related("book").order_by("borrow_date")
-        return Borrowing.objects.select_related("book").filter(user=self.request.user).order_by("borrow_date")
+            return queryset
+        
+        return queryset.filter(user=self.request.user)
 
 
 class BorrowingRetrieveAPIView(RetrieveAPIView):
