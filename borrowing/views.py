@@ -1,5 +1,13 @@
-from rest_framework.generics import RetrieveAPIView, ListCreateAPIView
+from django.utils import timezone
+from django.db import transaction
+from django.db.models import F
+
+from rest_framework.generics import RetrieveAPIView, ListCreateAPIView, GenericAPIView
 from rest_framework.permissions import IsAuthenticated
+from rest_framework.response import Response
+from rest_framework.exceptions import PermissionDenied, ValidationError
+from rest_framework import status
+
 
 from borrowing.models import Borrowing
 from borrowing.serializers import (
@@ -7,6 +15,8 @@ from borrowing.serializers import (
     BorrowingRetrieveSerializer,
     BorrowingCreateSerializer,
 )
+
+from book.models import Book
 
 
 class BorrowingListCreateAPIView(ListCreateAPIView):
@@ -48,3 +58,46 @@ class BorrowingRetrieveAPIView(RetrieveAPIView):
     queryset = Borrowing.objects.select_related("book")
     serializer_class = BorrowingRetrieveSerializer
     permission_classes = [IsAuthenticated]
+
+    def get_object(self):
+        borrowing = super().get_object()
+
+        if borrowing.user != self.request.user and not self.request.user.is_staff:
+            raise PermissionDenied(
+                {"detail": "You do not have permission to view this borrowing."}
+            )
+
+        return borrowing
+
+
+class BorrowingReturnAPIView(GenericAPIView):
+
+    serializer_class = BorrowingRetrieveSerializer
+    permission_classes = [IsAuthenticated]
+
+    def get_queryset(self):
+        return Borrowing.objects.select_for_update().select_related("book")
+
+    def post(self, request, *args, **kwargs):
+        with transaction.atomic():
+            borrowing = self.get_object()
+
+            if borrowing.user != request.user and not request.user.is_staff:
+                raise PermissionDenied(
+                    {"detail": "You do not have permission to return this borrowing."}
+                )
+
+            if borrowing.actual_return_date is not None:
+                raise ValidationError(
+                    {"detail": "This borrowing has already been returned."}
+                )
+
+            borrowing.actual_return_date = timezone.localdate()
+
+            borrowing.save()
+            Book.objects.filter(pk=borrowing.book.pk).update(
+                inventory=F("inventory") + 1
+            )
+
+        serializer = self.get_serializer(borrowing)
+        return Response(serializer.data, status=status.HTTP_200_OK)
