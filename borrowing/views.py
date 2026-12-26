@@ -25,8 +25,11 @@ class BorrowingListCreateAPIView(ListCreateAPIView):
 
         is_active = self.request.query_params.get("is_active")
 
-        if is_active is not None and is_active.lower() == "true":
-            queryset = queryset.filter(actual_return_date__isnull=True)
+        if is_active is not None:
+            if is_active.lower() == "true":
+                queryset = queryset.filter(actual_return_date__isnull=True)
+            if is_active.lower() == "false":
+                queryset = queryset.filter(actual_return_date__isnull=False)
 
         if self.request.user.is_staff:
 
@@ -34,9 +37,9 @@ class BorrowingListCreateAPIView(ListCreateAPIView):
 
             if user_id is not None:
                 queryset = queryset.filter(user_id=user_id)
-                
+
             return queryset
-        
+
         return queryset.filter(user=self.request.user)
 
 
