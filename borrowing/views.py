@@ -18,6 +18,7 @@ from borrowing.serializers import (
 
 from book.models import Book
 
+
 class BorrowingListCreateAPIView(ListCreateAPIView):
     permission_classes = [IsAuthenticated]
 
@@ -62,9 +63,12 @@ class BorrowingRetrieveAPIView(RetrieveAPIView):
         borrowing = super().get_object()
 
         if borrowing.user != self.request.user and not self.request.user.is_staff:
-            raise PermissionDenied({"detail": "You do not have permission to view this borrowing."})
+            raise PermissionDenied(
+                {"detail": "You do not have permission to view this borrowing."}
+            )
 
         return borrowing
+
 
 class BorrowingReturnAPIView(GenericAPIView):
 
@@ -79,16 +83,21 @@ class BorrowingReturnAPIView(GenericAPIView):
             borrowing = self.get_object()
 
             if borrowing.user != request.user and not request.user.is_staff:
-                raise PermissionDenied({"detail": "You do not have permission to return this borrowing."})
+                raise PermissionDenied(
+                    {"detail": "You do not have permission to return this borrowing."}
+                )
 
             if borrowing.actual_return_date is not None:
-                raise ValidationError({"detail": "This borrowing has already been returned."})
+                raise ValidationError(
+                    {"detail": "This borrowing has already been returned."}
+                )
 
-        
             borrowing.actual_return_date = timezone.localdate()
 
             borrowing.save()
-            Book.objects.filter(pk=borrowing.book.pk).update(inventory=F("inventory") + 1)
+            Book.objects.filter(pk=borrowing.book.pk).update(
+                inventory=F("inventory") + 1
+            )
 
         serializer = self.get_serializer(borrowing)
         return Response(serializer.data, status=status.HTTP_200_OK)

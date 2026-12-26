@@ -1,6 +1,10 @@
 from django.urls import path
 
-from borrowing.views import BorrowingListCreateAPIView, BorrowingRetrieveAPIView, BorrowingReturnAPIView
+from borrowing.views import (
+    BorrowingListCreateAPIView,
+    BorrowingRetrieveAPIView,
+    BorrowingReturnAPIView,
+)
 
 urlpatterns = [
     path("", BorrowingListCreateAPIView.as_view(), name="borrowing-list"),
