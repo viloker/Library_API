@@ -58,6 +58,13 @@ class BorrowingRetrieveAPIView(RetrieveAPIView):
     serializer_class = BorrowingRetrieveSerializer
     permission_classes = [IsAuthenticated]
 
+    def get_object(self):
+        borrowing = super().get_object()
+
+        if borrowing.user != self.request.user and not self.request.user.is_staff:
+            raise PermissionDenied({"detail": "You do not have permission to view this borrowing."})
+
+        return borrowing
 
 class BorrowingReturnAPIView(GenericAPIView):
 
