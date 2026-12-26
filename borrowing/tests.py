@@ -98,6 +98,9 @@ class BorrowingModelTest(TestCase):
 class BorrowingAPITest(APITestCase):
 
     def setUp(self):
+        self.admin = get_user_model().objects.create_superuser(
+            email="admin@gmail.com", password="password"
+        )
         self.user = get_user_model().objects.create_user(
             email="test22@gmail.com", password="password"
         )
@@ -212,3 +215,62 @@ class BorrowingAPITest(APITestCase):
 
         self.assertEqual(status.HTTP_401_UNAUTHORIZED, response.status_code)
         self.assertEqual(1, Borrowing.objects.count())
+
+    def test_borrowing_filter_is_active_true(self):
+        url = reverse("borrowing:borrowing-list") + "?is_active=true"
+
+        response = self.client.get(url)
+
+        self.assertEqual(status.HTTP_200_OK, response.status_code)
+        self.assertEqual(1, len(response.data))
+
+    def test_borrowing_filter_is_active_false(self):
+        Borrowing.objects.create(
+            borrow_date=self.today,
+            expected_return_date=self.tomorrow,
+            actual_return_date=self.today,
+            book=self.book,
+            user=self.user,
+        )
+
+        url = reverse("borrowing:borrowing-list") + "?is_active=false"
+
+        response = self.client.get(url)
+
+        self.assertEqual(status.HTTP_200_OK, response.status_code)
+        self.assertEqual(1, len(response.data))
+
+    def test_borrowing_filter_is_active_not_valid_value(self):
+        url = reverse("borrowing:borrowing-list") + "?is_active=not_valid_value"
+
+        response = self.client.get(url)
+
+        self.assertEqual(status.HTTP_200_OK, response.status_code)
+        self.assertEqual(1, len(response.data))
+
+    def test_borrowing_filter_user_id(self):
+        self.client.force_authenticate(user=self.admin)
+
+        url = reverse("borrowing:borrowing-list") + f"?user_id={self.user.id}"
+
+        response = self.client.get(url)
+        self.assertEqual(status.HTTP_200_OK, response.status_code)
+        self.assertEqual(1, len(response.data))
+
+    def test_borrowing_list_by_admin_user(self):
+        Borrowing.objects.create(
+            borrow_date=self.today,
+            expected_return_date=self.tomorrow,
+            actual_return_date=None,
+            book=self.book,
+            user=None,
+        )
+
+        self.client.force_authenticate(user=self.admin)
+
+        url = reverse("borrowing:borrowing-list")
+
+        response = self.client.get(url)
+
+        self.assertEqual(status.HTTP_200_OK, response.status_code)
+        self.assertEqual(2, len(response.data))

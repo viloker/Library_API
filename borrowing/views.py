@@ -10,7 +10,6 @@ from borrowing.serializers import (
 
 
 class BorrowingListCreateAPIView(ListCreateAPIView):
-    queryset = Borrowing.objects.select_related("book")
     permission_classes = [IsAuthenticated]
 
     def get_serializer_class(self):
@@ -21,8 +20,31 @@ class BorrowingListCreateAPIView(ListCreateAPIView):
     def perform_create(self, serializer):
         serializer.save(user=self.request.user)
 
+    def get_queryset(self):
+        queryset = Borrowing.objects.select_related("book").order_by("borrow_date")
+
+        is_active = self.request.query_params.get("is_active")
+
+        if is_active is not None:
+            if is_active.lower() == "true":
+                queryset = queryset.filter(actual_return_date__isnull=True)
+            if is_active.lower() == "false":
+                queryset = queryset.filter(actual_return_date__isnull=False)
+
+        if self.request.user.is_staff:
+
+            user_id = self.request.query_params.get("user_id")
+
+            if user_id is not None:
+                queryset = queryset.filter(user_id=user_id)
+
+            return queryset
+
+        return queryset.filter(user=self.request.user)
+
 
 class BorrowingRetrieveAPIView(RetrieveAPIView):
 
     queryset = Borrowing.objects.select_related("book")
     serializer_class = BorrowingRetrieveSerializer
+    permission_classes = [IsAuthenticated]
