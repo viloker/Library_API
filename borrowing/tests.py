@@ -298,3 +298,39 @@ class BorrowingAPITest(APITestCase):
 
         self.assertEqual(status.HTTP_200_OK, response.status_code)
         self.assertEqual(2, len(response.data))
+
+    def test_borrowing_return_success(self):
+        url = reverse("borrowing:borrowing-return", kwargs={"pk": self.borrowing.id})
+
+        response = self.client.post(url)
+
+        self.borrowing.refresh_from_db()
+
+        self.assertEqual(status.HTTP_200_OK, response.status_code)
+        self.assertIsNotNone(self.borrowing.actual_return_date)
+        self.assertEqual(50, self.book.inventory)
+
+    def test_borrowing_return_already_returned_fail_400(self):
+        self.borrowing.actual_return_date = self.today
+        self.borrowing.save()
+
+        url = reverse("borrowing:borrowing-return", kwargs={"pk": self.borrowing.id})
+
+        response = self.client.post(url)
+
+        self.assertEqual(status.HTTP_400_BAD_REQUEST, response.status_code)
+
+    def test_borrowing_return_from_other_user_fail_403(self):
+        borrowing = Borrowing.objects.create(
+            borrow_date=self.today,
+            expected_return_date=self.tomorrow,
+            actual_return_date=None,
+            book=self.book,
+            user=self.admin,
+        )
+
+        url = reverse("borrowing:borrowing-return", kwargs={"pk": borrowing.id})
+
+        response = self.client.post(url)
+
+        self.assertEqual(status.HTTP_403_FORBIDDEN, response.status_code)
