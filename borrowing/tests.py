@@ -146,6 +146,30 @@ class BorrowingAPITest(APITestCase):
         self.assertEqual(status.HTTP_200_OK, response.status_code)
         self.assertEqual(serializer.data, response.data)
 
+    def test_borrowing_retrieve_not_authenticated_fail_401(self):
+        self.client.force_authenticate(user=None)
+
+        url = reverse("borrowing:borrowing-retrieve", kwargs={"pk": self.borrowing.id})
+
+        response = self.client.get(url)
+
+        self.assertEqual(status.HTTP_401_UNAUTHORIZED, response.status_code)
+
+    def test_borrowing_retrieve_from_other_user_fail_403(self):
+        borrowing = Borrowing.objects.create(
+            borrow_date=self.today,
+            expected_return_date=self.tomorrow,
+            actual_return_date=None,
+            book=self.book,
+            user=self.admin,
+        )
+
+        url = reverse("borrowing:borrowing-retrieve", kwargs={"pk": borrowing.id})
+
+        response = self.client.get(url)
+
+        self.assertEqual(status.HTTP_403_FORBIDDEN, response.status_code)
+
     def test_borrowing_retrieve_404(self):
         url = reverse("borrowing:borrowing-retrieve", kwargs={"pk": 999})
 
