@@ -8,6 +8,11 @@ from rest_framework.response import Response
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework import status
 
+from drf_spectacular.utils import (
+    extend_schema_view,
+    extend_schema,
+    OpenApiParameter,
+)
 
 from borrowing.models import Borrowing
 from borrowing.serializers import (
@@ -19,6 +24,29 @@ from borrowing.serializers import (
 from book.models import Book
 
 
+@extend_schema_view(
+    get=extend_schema(
+        parameters=[
+            OpenApiParameter(
+                name="is_active",
+                description="Filter borrowings by active status (true/false)",
+                required=False,
+                type=bool,
+            ),
+            OpenApiParameter(
+                name="user_id",
+                description="Filter borrowings by user ID (admin only)",
+                required=False,
+                type=int,
+            ),
+        ],
+        description="List all borrowings for the authenticated user or " \
+        "all borrowings if the user is an admin.",
+    ),
+    post=extend_schema(
+        description="Create a new borrowing for the authenticated user.",
+    ),
+)
 class BorrowingListCreateAPIView(ListCreateAPIView):
     permission_classes = [IsAuthenticated]
 
@@ -69,7 +97,22 @@ class BorrowingRetrieveAPIView(RetrieveAPIView):
 
         return borrowing
 
+    def get(self, request, *args, **kwargs):
+        """Retrieve a specific borrowing by ID"""
+        return self.retrieve(request, *args, **kwargs)
 
+
+@extend_schema_view(
+    post=extend_schema(
+        request=None,
+        description="Mark a borrowing as returned and update the book's inventory",
+        responses={
+            200: BorrowingRetrieveSerializer,
+            400: ValidationError,
+            403: PermissionDenied,
+        },
+    )
+)
 class BorrowingReturnAPIView(GenericAPIView):
 
     serializer_class = BorrowingRetrieveSerializer
