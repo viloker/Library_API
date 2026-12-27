@@ -40,8 +40,8 @@ from book.models import Book
                 type=int,
             ),
         ],
-        description="List all borrowings for the authenticated user or " \
-        "all borrowings if the user is an admin.",
+        description="""List all borrowings for the authenticated user or
+        all borrowings if the user is an admin.""",
     ),
     post=extend_schema(
         description="Create a new borrowing for the authenticated user.",
