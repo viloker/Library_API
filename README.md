@@ -12,8 +12,10 @@ that is fully usable through the browsable API and Swagger UI.
 | Books service (CRUD with admin-only permissions) | Done |
 | Borrowings service: model, list and detail endpoints | Done |
 | Borrowings service: create a borrowing | Done |
-| Borrowings service: filtering, access restrictions, return | Planned |
-| Payments | Planned |
+| Borrowings service: filtering and access restrictions | Done |
+| Borrowings service: return a borrowing | Done |
+| Payments (list and detail) | Planned |
+| Telegram notifications, scheduled overdue check, Stripe payments, docker-compose | Not implemented |
 
 This README is extended with every finished task.
 
@@ -104,8 +106,15 @@ How to authenticate:
 3. Send the `access` token in the `Authorize` header with every request to a protected endpoint.
 4. When the `access` token expires, get a new one via `POST /users/token/refresh/`.
 
-> Swagger UI: the `Authorize` header is described as a parameter on each protected endpoint,
-> so paste the value `Bearer <access_token>` into that field before pressing **Execute**.
+Token lifetime (Simple JWT defaults): the `access` token lives 5 minutes, the `refresh` token lives 1 day.
+
+Authorization in Swagger UI: press the **Authorize** button at the top of the page,
+paste the value `Bearer <access_token>` (with the `Bearer` prefix) and confirm.
+After that Swagger UI sends the `Authorize` header with every request.
+Swagger also marks the endpoints that require authentication with a lock icon.
+
+Errors are returned in the standard DRF format, for example `{"detail": "..."}`.
+Common codes: `400` invalid data, `401` no or invalid token, `403` not enough rights, `404` object not found.
 
 ## Endpoints
 
@@ -249,7 +258,7 @@ Book fields:
 | Field | Type | Description |
 |-------|------|-------------|
 | `id` | integer | Read only |
-| `title` | string | Title, up to 128 characters |
+| `title` | string | Unique title, up to 128 characters |
 | `author` | string | Author, up to 128 characters |
 | `cover` | string | Cover type: `hard` or `soft` |
 | `inventory` | integer | Number of copies available in the library now, must not be negative |
@@ -327,16 +336,21 @@ Response `204 No Content`.
 ### Borrowings
 
 A borrowing describes that a user took one book from the library.
+All borrowings endpoints require authentication: `Authorize: Bearer <access_token>`.
+
+Permissions:
+
+| Who | What they can do |
+|-----|------------------|
+| Authenticated user | See and return only **their own** borrowings, borrow a book |
+| Admin (`is_staff`) | See and return borrowings of **all** users, filter them by user |
 
 | Method | URL | Description |
 |--------|-----|-------------|
-| GET | `/borrowings/` | Get a list of borrowings (authenticated) |
-| POST | `/borrowings/` | Borrow a book (authenticated) |
+| GET | `/borrowings/` | Get a list of borrowings (own for a user, all for an admin) |
+| POST | `/borrowings/` | Borrow a book |
 | GET | `/borrowings/<id>/` | Get detailed info about a borrowing, including the full book info |
-
-> Filtering the list, showing only own borrowings and returning a book
-> are not implemented yet and will be added with the next tasks.
-> Right now the list shows borrowings of all users and the detail endpoint does not require authentication.
+| POST | `/borrowings/<id>/return/` | Return a borrowed book |
 
 Borrowing fields:
 
@@ -347,7 +361,7 @@ Borrowing fields:
 | `expected_return_date` | date | The date the user must return the book |
 | `actual_return_date` | date or `null` | The date the book was really returned, `null` while the book is not returned |
 | `book` | string / object | Book title in the list and when creating, full book object in the detail view |
-| `user` | integer | Id of the user who borrowed the book |
+| `user` | integer | Id of the user who borrowed the book, set automatically |
 
 Date constraints (checked by the database):
 
@@ -358,6 +372,26 @@ When a book is deleted, its borrowings are deleted too.
 When a user is deleted, the `user` field of their borrowings becomes `null`.
 
 #### `GET /borrowings/` — list of borrowings
+
+Headers: `Authorize: Bearer <access_token>`
+
+A regular user gets only their own borrowings, an admin gets borrowings of all users.
+The list is sorted by `borrow_date`.
+
+Query parameters (all optional):
+
+| Parameter | Type | Who | Description |
+|-----------|------|-----|-------------|
+| `is_active` | `true` / `false` | Everyone | `true` — only borrowings that are not returned yet (`actual_return_date` is `null`), `false` — only returned borrowings. Without the parameter all borrowings are returned |
+| `user_id` | integer | Admin only | Show borrowings of this user only. Without the parameter an admin sees all users. For a regular user the parameter is ignored |
+
+Examples:
+
+```
+GET /borrowings/?is_active=true
+GET /borrowings/?user_id=2
+GET /borrowings/?user_id=2&is_active=true
+```
 
 Response `200 OK`:
 
@@ -423,6 +457,10 @@ Errors:
 
 #### `GET /borrowings/<id>/` — borrowing details
 
+Headers: `Authorize: Bearer <access_token>`
+
+A regular user can open only their own borrowing, an admin can open any borrowing.
+
 Response `200 OK`, the `book` field contains the full book info:
 
 ```json
@@ -443,7 +481,57 @@ Response `200 OK`, the `book` field contains the full book info:
 }
 ```
 
-A borrowing that does not exist returns `404 Not Found`.
+Errors:
+
+| Code | When |
+|------|------|
+| 401 | The request is not authenticated |
+| 403 | A regular user opens a borrowing of another user |
+| 404 | The borrowing does not exist |
+
+#### `POST /borrowings/<id>/return/` — return a book
+
+Headers: `Authorize: Bearer <access_token>`
+
+The request has no body, the borrowing is taken from the `<id>` in the URL.
+A regular user can return only their own borrowings, an admin can return any borrowing.
+
+What happens:
+
+- `actual_return_date` is set to today;
+- the `inventory` of the book is increased by 1;
+- both changes are made in a single database transaction.
+
+A borrowing cannot be returned twice.
+
+Response `200 OK` contains the updated borrowing in the detail format (with the full book info):
+
+```json
+{
+  "id": 1,
+  "borrow_date": "2026-12-08",
+  "expected_return_date": "2026-12-15",
+  "actual_return_date": "2026-12-13",
+  "user": 1,
+  "book": {
+    "id": 1,
+    "title": "The Hobbit",
+    "author": "J. R. R. Tolkien",
+    "cover": "hard",
+    "inventory": 16,
+    "daily": "1.50"
+  }
+}
+```
+
+Errors:
+
+| Code | When |
+|------|------|
+| 400 | The borrowing has already been returned |
+| 401 | The request is not authenticated |
+| 403 | A regular user returns a borrowing of another user |
+| 404 | The borrowing does not exist |
 
 ## Tests and coverage
 
@@ -453,12 +541,15 @@ Run the tests:
 python manage.py test
 ```
 
-Run the tests with a coverage report:
+Run the tests with a coverage report (the project requires 60%+ coverage of custom code):
 
 ```bash
 coverage run manage.py test
-coverage report
+coverage report -m
 ```
+
+The tests cover the users, books and borrowings apps: registration and JWT, permissions,
+borrowing creation with inventory checks, filtering, access restrictions and returning a book.
 
 ## Code style
 
